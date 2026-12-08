@@ -215,6 +215,15 @@ export function createPlayerModel(club, slot, idx, isHome) {
   targetDiamond.position.y = 0.031;
   root.add(targetDiamond);
 
+  // Overhead floating 3D diamond pointer for instant broadcast visibility
+  const cursorGeo = new THREE.ConeGeometry(0.24, 0.42, 4);
+  cursorGeo.rotateX(Math.PI);
+  const cursorMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.9 });
+  const overheadCursor = new THREE.Mesh(cursorGeo, cursorMat);
+  overheadCursor.position.y = 2.48;
+  overheadCursor.visible = false;
+  root.add(overheadCursor);
+
   return {
     root,
     visual,
@@ -225,6 +234,7 @@ export function createPlayerModel(club, slot, idx, isHome) {
     selectRing,
     staminaArc,
     targetDiamond,
+    overheadCursor,
     stridePhase: idx * 1.1,
   };
 }
@@ -306,5 +316,31 @@ export function animatePlayerModel(model, player, delta) {
     model.targetDiamond.material.color.setHex(0xf97316);
   } else {
     model.targetDiamond.material.opacity = 0;
+  }
+
+  // Overhead 3D cursor for controlled player, pass target, or pressing defender
+  if (player.isControlled) {
+    model.overheadCursor.visible = true;
+    model.overheadCursor.material.color.setHex(0xfbbf24);
+    model.overheadCursor.material.opacity = 0.95;
+    model.overheadCursor.scale.setScalar(1.0);
+    model.overheadCursor.position.y = 2.5 + Math.sin(model.stridePhase * 1.5) * 0.05;
+    model.overheadCursor.rotation.y += delta * 2.2;
+  } else if (player.isPassTarget) {
+    model.overheadCursor.visible = true;
+    model.overheadCursor.material.color.setHex(0x38bdf8);
+    model.overheadCursor.material.opacity = 0.88;
+    model.overheadCursor.scale.setScalar(0.8);
+    model.overheadCursor.position.y = 2.45;
+    model.overheadCursor.rotation.y += delta * 2.2;
+  } else if (player.isPressing) {
+    model.overheadCursor.visible = true;
+    model.overheadCursor.material.color.setHex(0xf97316);
+    model.overheadCursor.material.opacity = 0.84;
+    model.overheadCursor.scale.setScalar(0.8);
+    model.overheadCursor.position.y = 2.45;
+    model.overheadCursor.rotation.y += delta * 2.2;
+  } else {
+    model.overheadCursor.visible = false;
   }
 }

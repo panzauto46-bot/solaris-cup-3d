@@ -112,13 +112,39 @@ function createLedTexture(text, bg, fg) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 64);
   ctx.fillStyle = fg;
-  ctx.font = '900 30px sans-serif';
+  ctx.font = '900 22px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, 256, 33);
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
-  tex.repeat.set(5, 1);
+  tex.repeat.set(4, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createGoalNetTexture(repeatX, repeatY) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.strokeStyle = 'rgba(241, 245, 249, 0.88)';
+  ctx.lineWidth = 5;
+  for (let i = 0; i <= 128; i += 32) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 128);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(128, i);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -167,16 +193,32 @@ function createGoalAssembly(side) {
   backBar.position.set(rearX, 0.06, 0);
   group.add(p1, p2, bar, backBar);
 
-  // Deformable back net mesh that ripples physically on ball impact
-  const netMat = new THREE.MeshBasicMaterial({
-    color: 0xe2e8f0,
-    wireframe: true,
+  // Deformable back net mesh with woven alpha-mapped lattice texture
+  const backNetMat = new THREE.MeshBasicMaterial({
+    map: createGoalNetTexture(6, 3),
     transparent: true,
-    opacity: 0.58,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+    depthWrite: false,
   });
+  const sideNetMat = new THREE.MeshBasicMaterial({
+    map: createGoalNetTexture(2, 3),
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const topNetMat = new THREE.MeshBasicMaterial({
+    map: createGoalNetTexture(2, 6),
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
   const backNetGeo = new THREE.PlaneGeometry(PITCH.goalWidth, h, 14, 7);
   backNetGeo.rotateY(sign === 1 ? -Math.PI / 2 : Math.PI / 2);
-  const backNet = new THREE.Mesh(backNetGeo, netMat);
+  const backNet = new THREE.Mesh(backNetGeo, backNetMat);
   backNet.position.set(rearX, h / 2, 0);
   backNet.userData.basePositions = backNetGeo.attributes.position.array.slice();
   group.add(backNet);
@@ -184,13 +226,13 @@ function createGoalAssembly(side) {
   // Side and roof net panels
   const sideNetGeo = new THREE.PlaneGeometry(d, h, 6, 6);
   [-halfW, halfW].forEach((z) => {
-    const sNet = new THREE.Mesh(sideNetGeo, netMat);
+    const sNet = new THREE.Mesh(sideNetGeo, sideNetMat);
     sNet.position.set(lineX + sign * (d / 2), h / 2, z);
     group.add(sNet);
   });
   const topNetGeo = new THREE.PlaneGeometry(d, PITCH.goalWidth, 6, 12);
   topNetGeo.rotateX(Math.PI / 2);
-  const topNet = new THREE.Mesh(topNetGeo, netMat);
+  const topNet = new THREE.Mesh(topNetGeo, topNetMat);
   topNet.position.set(lineX + sign * (d / 2), h, 0);
   group.add(topNet);
 
@@ -272,8 +314,8 @@ export function buildStadium(scene) {
   });
 
   // Glowing Perimeter LED Boards
-  const normalLedTex = createLedTexture('SOLARIS CUP 3D   ·   TWILIGHT SERIES', '#0b1220', '#38bdf8');
-  const goalLedTex = createLedTexture('GOAL!   GOAL!   SOLARIS CUP', '#991b1b', '#fef08a');
+  const normalLedTex = createLedTexture('SOLARIS CUP 3D  ·  TWILIGHT', '#0b1220', '#38bdf8');
+  const goalLedTex = createLedTexture('GOAL!   SOLARIS CUP   GOAL!', '#991b1b', '#fef08a');
   const ledMat = new THREE.MeshBasicMaterial({ map: normalLedTex });
 
   const northLed = new THREE.Mesh(new THREE.BoxGeometry(PITCH.length + 6, 1.1, 0.35), ledMat);

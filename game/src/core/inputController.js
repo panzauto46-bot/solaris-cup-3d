@@ -19,6 +19,7 @@ export class InputController {
     this.lobPressed = false;
     this.switchPressed = false;
     this.tacklePressed = false;
+    this.feintPressed = false;
     this.pressHeld = false;
     this.mentalityRequest = null;
     this.cameraTogglePressed = false;
@@ -46,6 +47,7 @@ export class InputController {
       if ((e.code === 'KeyK' || e.code === 'KeyE') && firstDown) this.lobPressed = true;
       if ((e.code === 'KeyQ' || e.code === 'Tab') && firstDown) this.switchPressed = true;
       if (e.code === 'KeyV' && firstDown) this.tacklePressed = true;
+      if (e.code === 'KeyC' && firstDown) this.feintPressed = true;
       if (e.code === 'KeyF') this.pressHeld = true;
       if (e.code === 'Digit1' && firstDown) this.mentalityRequest = 'defend';
       if (e.code === 'Digit2' && firstDown) this.mentalityRequest = 'balanced';
@@ -163,6 +165,12 @@ export class InputController {
   consumeTackle() {
     const v = this.tacklePressed;
     this.tacklePressed = false;
+    return v;
+  }
+
+  consumeFeint() {
+    const v = this.feintPressed;
+    this.feintPressed = false;
     return v;
   }
 

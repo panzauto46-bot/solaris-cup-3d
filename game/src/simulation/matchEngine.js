@@ -9,6 +9,7 @@ import {
   findPassingTargets,
   movePlayerToward,
   resolvePossessionAndTackles,
+  triggerSkillFeint,
   triggerSlideTackle,
 } from './playerController.js';
 import { stepTeamAI } from './tacticsAI.js';
@@ -58,6 +59,7 @@ export class MatchEngine {
       homeTackles: 0,
       awayTackles: 0,
       scorers: [],
+      shotEvents: [],
     };
   }
 
@@ -284,11 +286,16 @@ export class MatchEngine {
           if (this.passTarget && this.passTarget.role !== 'GK') {
             this.setControlledPlayer(this.passTarget);
           }
+        } else if (input.consumeFeint()) {
+          triggerSkillFeint(ctrl, move.moving ? move.x : aimX, move.moving ? move.z : aimZ, (evt, data) =>
+            this.emitBridge(evt, data),
+          );
         }
       } else {
         input.consumeShotRelease();
         input.consumePass();
         input.consumeLob();
+        input.consumeFeint();
         if (input.consumeTackle()) {
           triggerSlideTackle(ctrl, move.moving ? move.x : aimX, move.moving ? move.z : aimZ, (evt, data) =>
             this.emitBridge(evt, data),
@@ -338,12 +345,20 @@ export class MatchEngine {
       else this.stats.awayPasses += 1;
     } else if (evt === 'shot') {
       this.lastShotKmh = data.kmh || 104;
+      const onTarget = Math.abs(data.z) < PITCH.goalWidth * 0.85;
       if (data.player.team === 'home') this.stats.homeShots += 1;
       else this.stats.awayShots += 1;
-      if (Math.abs(data.z) < PITCH.goalWidth * 0.85) {
+      if (onTarget) {
         if (data.player.team === 'home') this.stats.homeOnTarget += 1;
         else this.stats.awayOnTarget += 1;
       }
+      this.stats.shotEvents.push({
+        team: data.player.team,
+        x: data.x,
+        z: data.z,
+        onTarget,
+        goal: false,
+      });
     } else if (evt === 'tackle_win') {
       if (data.winner.team === 'home') this.stats.homeTackles += 1;
       else this.stats.awayTackles += 1;
@@ -360,6 +375,13 @@ export class MatchEngine {
     const minute = this.getDisplayMinuteNumber();
     const clubName = scoringTeam === 'home' ? this.homeClub.name : this.awayClub.name;
     this.stats.scorers.push({ team: scoringTeam, name: scorer ? scorer.name : 'Striker', minute });
+    const lastShot = [...this.stats.shotEvents].reverse().find((s) => s.team === scoringTeam);
+    if (lastShot) {
+      lastShot.goal = true;
+      lastShot.onTarget = true;
+    } else if (scorer) {
+      this.stats.shotEvents.push({ team: scoringTeam, x: scorer.x, z: scorer.z, onTarget: true, goal: true });
+    }
 
     this.phase = 'goal';
     this.phaseTimer = MATCH_RULES.goalBannerSec;

@@ -47,8 +47,10 @@ export class HudManager {
       ftScorers: document.getElementById('ft-scorers'),
       btnPlayAgain: document.getElementById('btn-play-again'),
       minimapCanvas: document.getElementById('minimap-canvas'),
+      shotmapCanvas: document.getElementById('shotmap-canvas'),
     };
     this.miniCtx = this.el.minimapCanvas.getContext('2d');
+    this.shotCtx = this.el.shotmapCanvas ? this.el.shotmapCanvas.getContext('2d') : null;
     this.initClubCards();
     this.bindButtons();
   }
@@ -206,7 +208,48 @@ export class HudManager {
     } else {
       this.el.ftScorers.textContent = 'Clean sheets for both keepers.';
     }
+    this.drawShotMap(engine);
     this.el.fulltimeModal.hidden = false;
+  }
+
+  drawShotMap(engine) {
+    const ctx = this.shotCtx;
+    if (!ctx) return;
+    const w = this.el.shotmapCanvas.width;
+    const h = this.el.shotmapCanvas.height;
+
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 8);
+    ctx.lineTo(w / 2, h - 8);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 16, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeRect(8, h * 0.25, 48, h * 0.5);
+    ctx.strokeRect(w - 56, h * 0.25, 48, h * 0.5);
+
+    const mapX = (wx) => 10 + ((wx + PITCH.halfLength) / PITCH.length) * (w - 20);
+    const mapY = (wz) => 10 + ((wz + PITCH.halfWidth) / PITCH.width) * (h - 20);
+
+    for (const s of engine.stats.shotEvents || []) {
+      const sx = mapX(s.x);
+      const sy = mapY(s.z);
+      ctx.beginPath();
+      ctx.arc(sx, sy, s.goal ? 5.5 : 4.0, 0, Math.PI * 2);
+      ctx.fillStyle = s.goal ? '#fbbf24' : s.onTarget ? '#38bdf8' : 'rgba(148, 163, 184, 0.85)';
+      ctx.fill();
+      if (s.goal) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+    }
   }
 
   update(engine, chargeRatio) {

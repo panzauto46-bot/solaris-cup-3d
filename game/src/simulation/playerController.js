@@ -23,6 +23,8 @@ export function createPlayer(team, club, slot, idx) {
     kickAnimTimer: 0,
     tackleTimer: 0,
     tackleCooldown: 0,
+    feintTimer: 0,
+    feintCooldown: 0,
     diveTimer: 0,
     diveDir: 1,
     stunTimer: 0,
@@ -31,7 +33,7 @@ export function createPlayer(team, club, slot, idx) {
 }
 
 export function movePlayerToward(player, dirX, dirZ, sprinting, speedMul, delta) {
-  if (player.tackleTimer > 0) {
+  if (player.tackleTimer > 0 || player.feintTimer > 0) {
     player.x += player.vx * delta;
     player.z += player.vz * delta;
     clampPlayerToPitch(player);
@@ -196,12 +198,34 @@ export function triggerSlideTackle(player, dirX, dirZ, emit) {
   return true;
 }
 
+export function triggerSkillFeint(player, dirX, dirZ, emit) {
+  if (!player.hasBall || player.feintCooldown > 0 || player.feintTimer > 0 || player.stamina < 16) return false;
+  const len = Math.hypot(dirX, dirZ);
+  const nx = len > 0.05 ? dirX / len : Math.sin(player.facing);
+  const nz = len > 0.05 ? dirZ / len : Math.cos(player.facing);
+  const side = player.z >= 0 ? -1 : 1;
+  const bx = nx - nz * 0.35 * side;
+  const bz = nz + nx * 0.35 * side;
+  const bl = Math.max(0.01, Math.hypot(bx, bz));
+  const burst = PLAYER_CONFIG.sprintSpeed * 1.32;
+  player.vx = (bx / bl) * burst;
+  player.vz = (bz / bl) * burst;
+  player.facing = Math.atan2(bx, bz);
+  player.feintTimer = 0.22;
+  player.feintCooldown = 1.25;
+  player.stamina = Math.max(0, player.stamina - 14);
+  emit('feint', { player, x: player.x, z: player.z });
+  return true;
+}
+
 export function resolvePossessionAndTackles(players, ball, delta, emit) {
   // Update player timers & check slide tackle dispossession
   for (const p of players) {
     if (p.kickAnimTimer > 0) p.kickAnimTimer = Math.max(0, p.kickAnimTimer - delta);
     if (p.tackleTimer > 0) p.tackleTimer = Math.max(0, p.tackleTimer - delta);
     if (p.tackleCooldown > 0) p.tackleCooldown = Math.max(0, p.tackleCooldown - delta);
+    if (p.feintTimer > 0) p.feintTimer = Math.max(0, p.feintTimer - delta);
+    if (p.feintCooldown > 0) p.feintCooldown = Math.max(0, p.feintCooldown - delta);
     if (p.diveTimer > 0) p.diveTimer = Math.max(0, p.diveTimer - delta);
     if (p.stunTimer > 0) p.stunTimer = Math.max(0, p.stunTimer - delta);
 
