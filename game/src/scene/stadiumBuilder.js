@@ -310,6 +310,27 @@ export function buildStadium(scene) {
   buildEndStand(-1);
   buildEndStand(1);
 
+  // Metallic safety railings & lit aisle stair strips on grandstands
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.7 });
+  const stairGlowMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+  const northRail = new THREE.Mesh(new THREE.BoxGeometry(PITCH.length + 14, 0.09, 0.09), railMat);
+  northRail.position.set(0, 1.85, -PITCH.halfWidth - 5.15);
+  const southRail = new THREE.Mesh(new THREE.BoxGeometry(PITCH.length + 14, 0.09, 0.09), railMat);
+  southRail.position.set(0, 1.85, PITCH.halfWidth + 5.15);
+  const westRail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, PITCH.width + 10), railMat);
+  westRail.position.set(-PITCH.halfLength - 6.15, 1.85, 0);
+  const eastRail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, PITCH.width + 10), railMat);
+  eastRail.position.set(PITCH.halfLength + 6.15, 1.85, 0);
+  stadiumGroup.add(northRail, southRail, westRail, eastRail);
+
+  [-19.2, -6.2, 6.8, 19.8].forEach((ax) => {
+    for (let t = 0; t < 5; t += 1) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 1.9), stairGlowMat);
+      strip.position.set(ax, 1.43 + t * 1.35, -PITCH.halfWidth - 6.2 - t * 2.1);
+      stadiumGroup.add(strip);
+    }
+  });
+
   // Four Sculpted Floodlight Towers with Emissive Light Banks
   const mastMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.6 });
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff8e7 });
