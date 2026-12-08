@@ -131,6 +131,32 @@ body {
   text-align: right;
 }
 
+.commentary-ticker {
+  position: fixed;
+  top: 62px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(10, 14, 22, 0.82);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 7px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: 0.02em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+
+.ticker-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-gold);
+  flex-shrink: 0;
+}
+
 /* Top-Right Controls & Match Badge */
 .top-right-bar {
   position: fixed;

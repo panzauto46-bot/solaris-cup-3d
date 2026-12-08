@@ -59,6 +59,12 @@ function syncPlayerModels(players, homeClub, awayClub) {
 }
 
 let bannerTimer = 0;
+let tickerTimer = 0;
+
+function postCommentary(text, durationSec = 3.2) {
+  hud.showCommentary(text);
+  tickerTimer = durationSec;
+}
 
 const engine = new MatchEngine((evt, data) => {
   if (evt === 'squads_rebuilt') {
@@ -67,9 +73,11 @@ const engine = new MatchEngine((evt, data) => {
     hud.hideBanner();
     cameraRig.snapTo(0, 0);
     audio.playWhistle('single');
+    postCommentary('Kickoff under the twilight floodlights!', 2.5);
   } else if (evt === 'pass') {
     audio.playPass();
     vfx.spawnKickBurst(data.x, 0.1, data.z, 0x38bdf8);
+    if (data.lobbed) postCommentary('Lofted through-ball splits the back line!', 2.4);
   } else if (evt === 'shot') {
     audio.playKick(data.power);
     feel.addTrauma(0.18 + data.power * 0.24);
@@ -77,16 +85,20 @@ const engine = new MatchEngine((evt, data) => {
     vfx.spawnKickBurst(data.x, data.y, data.z, 0xfbbf24);
     const model = playerModels.get(data.player.id);
     if (model) feel.squash(model.visual, 0.84, 0.16);
+    if (data.power > 0.65) postCommentary(`Rising strike clocked at ${data.kmh} km/h!`, 2.2);
   } else if (evt === 'tackle') {
     vfx.spawnTurfDust(data.x, data.z, 7);
+    vfx.spawnSlideSkid(data.x, data.z, data.player.facing);
   } else if (evt === 'tackle_win') {
     feel.addTrauma(0.24);
     feel.triggerHitstop(0.045, 0.15);
     vfx.spawnKickBurst(data.winner.x, 0.1, data.winner.z, 0xf97316);
+    postCommentary(`${data.winner.name} wins possession with a crisp tackle!`, 2.4);
   } else if (evt === 'post_clang') {
     audio.playPostClang();
     feel.addTrauma(0.35);
     vfx.spawnKickBurst(data.x, data.y, data.z, 0xffffff);
+    postCommentary('OFF THE WOODWORK! Inches away!', 2.6);
   } else if (evt === 'keeper_dive') {
     vfx.spawnTurfDust(data.keeper.x, data.keeper.z, 6);
   } else if (evt === 'keeper_save') {
@@ -94,30 +106,40 @@ const engine = new MatchEngine((evt, data) => {
     feel.addTrauma(0.28);
     feel.triggerHitstop(0.05, 0.12);
     vfx.spawnKickBurst(data.x, data.y, data.z, 0x38bdf8);
+    postCommentary('Fingertip diving save by the keeper!', 2.6);
   } else if (evt === 'goal') {
     audio.playGoalRoar();
     audio.playWhistle('single');
     feel.addTrauma(0.68);
     feel.triggerHitstop(0.075, 0.08);
     feel.pulseFov(4.2);
+    ballModel.freezeTrail(2.6);
     stadium.triggerGoalVisual(data.side, data.ballY, data.ballZ);
     if (crowd) crowd.triggerGoalEruption();
     const color = data.scoringTeam === 'home' ? engine.homeClub.primary : engine.awayClub.primary;
     vfx.spawnGoalFireworks(data.side * 27.5, data.ballZ, color);
+    const speedTag = `${data.shotKmh || 108} km/h RISING STRIKE`;
     hud.showBanner(
-      `${data.clubName.toUpperCase()} SCORE`,
+      data.goldenGoal ? 'GOLDEN GOAL VICTORY!' : `${data.clubName.toUpperCase()} SCORE`,
       'GOAL!',
-      `${data.scorerName} fires home · ${data.minute}'`,
+      `${data.scorerName} · ${speedTag} · ${data.minute}'`,
       color,
     );
+    postCommentary(`GOAL! ${data.scorerName} rifles it into the top corner (${data.shotKmh || 108} km/h)!`, 3.2);
     bannerTimer = 2.6;
   } else if (evt === 'halftime') {
     audio.playWhistle('halftime');
-    hud.showBanner('HALF TIME', `${engine.score.home} - ${engine.score.away}`, 'Second half underway shortly', '#fbbf24');
+    if (data.goldenGoal) {
+      hud.showBanner('GOLDEN GOAL ET', `${engine.score.home} - ${engine.score.away}`, 'Next goal wins the Cup tie!', '#fbbf24');
+      postCommentary('All square at 90:00 — Golden Goal Extra Time!', 3.2);
+    } else {
+      hud.showBanner('HALF TIME', `${engine.score.home} - ${engine.score.away}`, 'Second half underway shortly', '#fbbf24');
+    }
     bannerTimer = 2.0;
   } else if (evt === 'fulltime') {
     audio.playWhistle('fulltime');
     hud.hideBanner();
+    hud.hideCommentary();
     hud.showFullTime(engine);
   } else if (evt === 'whistle') {
     audio.playWhistle(data.kind);
@@ -203,21 +225,30 @@ window.__SOLARIS_GAME__ = {
       const st = engine.players.find((p) => p.team === 'home' && p.role === 'ST');
       const lw = engine.players.find((p) => p.team === 'home' && p.role === 'LW');
       const cm = engine.players.find((p) => p.team === 'home' && p.role === 'CM');
+      const oppCb = engine.players.find((p) => p.team === 'away' && p.role === 'CB');
       if (st && lw && cm) {
-        st.x = 6.5;
-        st.z = 1.6;
-        st.facing = 1.15;
-        st.stamina = 76;
-        lw.x = 14.5;
-        lw.z = -7.8;
-        cm.x = -2.5;
-        cm.z = 5.0;
+        st.x = 6.2;
+        st.z = 1.4;
+        st.facing = 1.25;
+        st.stamina = 72;
+        lw.x = 15.8;
+        lw.z = -8.2;
+        cm.x = 2.0;
+        cm.z = 8.4;
+        if (oppCb) {
+          oppCb.x = 11.4;
+          oppCb.z = 2.4;
+          oppCb.stamina = 46;
+          oppCb.isPressing = true;
+        }
         engine.ball.owner = st;
         st.hasBall = true;
         engine.setControlledPlayer(st);
         lw.isPassTarget = true;
         engine.passTarget = lw;
+        engine.passTargets = [lw, cm];
       }
+      postCommentary('Solstice triangle splits the Cobalt press!', 4.0);
       cameraRig.presetIndex = 0;
       cameraRig.snapTo(0, 0);
     } else if (sceneName === 'goal') {
@@ -225,13 +256,14 @@ window.__SOLARIS_GAME__ = {
       engine.half = 2;
       engine.halfElapsed = 28;
       engine.score = { home: 2, away: 1 };
+      engine.lastShotKmh = 112;
       engine.ball.owner = null;
       engine.players.forEach((p) => { p.hasBall = false; });
       const homePos = [
-        [-24, 0], [3, -6], [5, 7], [14, -4], [19, -9], [18.5, 3.2],
+        [-24, 0], [3, -6], [5, 7], [13.5, -4.5], [19.5, -9], [16.8, 3.4],
       ];
       const awayPos = [
-        [26.2, 1.1], [21.5, -2.8], [21.0, 5.0], [16.0, 0.5], [10.0, -5.5], [8.0, 4.5],
+        [26.1, -0.5], [21.0, -3.2], [20.5, 5.2], [15.5, 0.2], [10.0, -5.5], [8.0, 4.5],
       ];
       engine.players.filter((p) => p.team === 'home').forEach((p, i) => {
         p.x = homePos[i][0];
@@ -246,22 +278,30 @@ window.__SOLARIS_GAME__ = {
       const st = engine.players.find((p) => p.team === 'home' && p.role === 'ST');
       const gk = engine.players.find((p) => p.team === 'away' && p.role === 'GK');
       if (st && gk) {
-        st.kickAnimTimer = 0.12;
-        gk.diveTimer = 0.38;
+        st.kickAnimTimer = 0.14;
+        st.stamina = 68;
+        gk.diveTimer = 0.42;
         gk.diveDir = -1;
       }
+      // Graceful rising curved shot trail from Sato's boot over diving keeper into top corner
       ballModel.trailPoints = [];
-      for (let i = 0; i < 9; i += 1) {
-        ballModel.trailPoints.push(new THREE.Vector3(28.1 - i * 1.05, 2.25 - i * 0.16, -2.0 + i * 0.48));
+      const steps = 16;
+      for (let i = 0; i < steps; i += 1) {
+        const u = 1 - i / (steps - 1); // 1 = at ball, 0 = at boot
+        const bx = 17.2 + (28.55 - 17.2) * u;
+        const bz = 3.2 + (-2.4 - 3.2) * u + Math.sin(u * Math.PI) * 1.4;
+        const by = 0.4 + 1.85 * Math.pow(u, 0.72) + Math.sin(u * Math.PI) * 0.55;
+        ballModel.trailPoints.push(new THREE.Vector3(bx, by, bz));
       }
-      engine.ball.pos = { x: 28.4, y: 2.05, z: -2.0 };
-      engine.ball.vel = { x: 18, y: 0.8, z: -0.9 };
+      engine.ball.pos = { x: 28.55, y: 2.05, z: -2.4 };
+      engine.ball.vel = { x: 1.8, y: 0.3, z: -0.1 };
+      engine.ball.inGoal = true;
       engine.ball.lastTouchTeam = 'home';
       engine.ball.lastTouchPlayer = st;
       engine.handleGoal({ type: 'goal', scoringTeam: 'home', side: 1 });
       bannerTimer = 3.0;
       cameraRig.presetIndex = 1;
-      cameraRig.snapTo(24, 0);
+      cameraRig.snapTo(23, 0);
     } else if (sceneName === 'tactical') {
       engine.configure('jade', 'cup', 'legend');
       engine.half = 2;
@@ -270,6 +310,7 @@ window.__SOLARIS_GAME__ = {
       const cm = engine.players.find((p) => p.team === 'home' && p.role === 'CM');
       const lw = engine.players.find((p) => p.team === 'home' && p.role === 'LW');
       const st = engine.players.find((p) => p.team === 'home' && p.role === 'ST');
+      const oppCb = engine.players.find((p) => p.team === 'away' && p.role === 'CB');
       if (cm && lw && st) {
         cm.x = 5.0;
         cm.z = 1.2;
@@ -277,17 +318,25 @@ window.__SOLARIS_GAME__ = {
         cm.stamina = 64;
         lw.x = 15.5;
         lw.z = -7.8;
-        st.x = 18.0;
-        st.z = 6.2;
+        st.x = 17.5;
+        st.z = 7.2;
+        if (oppCb) {
+          oppCb.x = 12.2;
+          oppCb.z = 2.0;
+          oppCb.stamina = 52;
+          oppCb.isPressing = true;
+        }
         engine.ball.owner = cm;
         cm.hasBall = true;
         engine.setControlledPlayer(cm);
         lw.isPassTarget = true;
         engine.passTarget = lw;
+        engine.passTargets = [lw, st];
       }
       input.chargingShot = true;
-      input.shotHoldTime = 0.56;
+      input.shotHoldTime = 0.18;
       input.mouseMovedRecently = false;
+      postCommentary('Curling rising shot lined up from 22 meters!', 4.0);
       cameraRig.presetIndex = 0;
       cameraRig.snapTo(2, 0);
     } else if (sceneName === 'fulltime') {
@@ -361,6 +410,10 @@ function animate(now) {
     bannerTimer -= rawDelta;
     if (bannerTimer <= 0) hud.hideBanner();
   }
+  if (tickerTimer > 0) {
+    tickerTimer -= rawDelta;
+    if (tickerTimer <= 0) hud.hideCommentary();
+  }
 
   engine.step(simDelta, input);
 
@@ -374,6 +427,14 @@ function animate(now) {
   audio.updateCrowdExcitement(excitement);
 
   stadium.update(rawDelta, elapsed);
+  stadium.updateScoreboard(
+    engine.homeClub.code,
+    engine.score.home,
+    engine.awayClub.code,
+    engine.score.away,
+    engine.phase === 'fulltime' ? 'FT 90:00' : engine.getDisplayClock(),
+    engine.phase === 'goal',
+  );
   ballModel.update(rawDelta, engine.ball);
 
   for (const p of engine.players) {
@@ -388,7 +449,7 @@ function animate(now) {
         z: input.mouseMovedRecently ? input.mouseWorld.z - ctrl.z : Math.cos(ctrl.facing),
       }
     : { x: 1, z: 0 };
-  vfx.updateGuides(ctrl, engine.passTarget, engine.ball.pos, aimVec, input.getShotChargeRatio());
+  vfx.updateGuides(ctrl, engine.passTargets, engine.ball.pos, aimVec, input.getShotChargeRatio());
   vfx.update(rawDelta);
 
   cameraRig.update(rawDelta, engine.ball.pos, engine.ball.vel, feel, engine.phase === 'goal');

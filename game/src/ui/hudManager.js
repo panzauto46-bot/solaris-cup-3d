@@ -31,6 +31,8 @@ export class HudManager {
       goalKicker: document.getElementById('goal-banner-kicker'),
       goalTitle: document.getElementById('goal-banner-title'),
       goalSub: document.getElementById('goal-banner-sub'),
+      commentaryTicker: document.getElementById('commentary-ticker'),
+      commentaryText: document.getElementById('commentary-text'),
       kickoffModal: document.getElementById('kickoff-modal'),
       clubGrid: document.getElementById('club-grid'),
       pauseModal: document.getElementById('pause-modal'),
@@ -134,6 +136,15 @@ export class HudManager {
     this.el.goalBanner.hidden = true;
   }
 
+  showCommentary(text) {
+    this.el.commentaryText.textContent = text;
+    this.el.commentaryTicker.hidden = false;
+  }
+
+  hideCommentary() {
+    this.el.commentaryTicker.hidden = true;
+  }
+
   setPauseModal(visible, clockText) {
     this.el.pauseModal.hidden = !visible;
     this.el.pauseClock.textContent = clockText;
@@ -206,7 +217,8 @@ export class HudManager {
     this.el.homeScore.textContent = String(engine.score.home);
     this.el.awayScore.textContent = String(engine.score.away);
 
-    this.el.halfLabel.textContent = engine.phase === 'fulltime' ? 'FT' : engine.half === 1 ? '1ST' : '2ND';
+    this.el.halfLabel.textContent =
+      engine.phase === 'fulltime' ? 'FT' : engine.half === 1 ? '1ST' : engine.half === 2 ? '2ND' : 'ET';
     this.el.clockReadout.textContent = engine.phase === 'fulltime' ? '90:00' : engine.getDisplayClock();
 
     if (engine.mode === 'cup') {

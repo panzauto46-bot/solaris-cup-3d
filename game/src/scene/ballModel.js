@@ -1,4 +1,4 @@
-// High-contrast 3D soccer ball mesh, altitude-scaled shadow disc, and glowing trajectory trail.
+// High-contrast 3D soccer ball mesh, altitude-scaled shadow disc, visibility halo, and glowing shot trajectory ribbon.
 import * as THREE from 'three';
 import { BALL_CONFIG } from '../config/matchConfig.js';
 
@@ -8,10 +8,9 @@ function createBallTexture() {
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, 512, 256);
 
-  // Crisp crimson-navy geometric soccer panels so spin & position read at high speed
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 4;
   const cols = 8;
@@ -53,35 +52,62 @@ export class BallModel {
     const sphereGeo = new THREE.SphereGeometry(BALL_CONFIG.radius, 24, 18);
     const sphereMat = new THREE.MeshStandardMaterial({
       map: createBallTexture(),
-      roughness: 0.32,
-      metalness: 0.06,
+      roughness: 0.28,
+      metalness: 0.08,
+      emissive: new THREE.Color(0x221808),
+      emissiveIntensity: 0.28,
     });
     this.mesh = new THREE.Mesh(sphereGeo, sphereMat);
     this.mesh.castShadow = true;
     this.group.add(this.mesh);
 
-    // Grounded contact shadow disc that scales with height (essential 3D depth cue)
-    const shadowGeo = new THREE.CircleGeometry(BALL_CONFIG.radius * 1.25, 20);
+    // Subtle high-contrast halo for readability at speed or inside the white net
+    const haloGeo = new THREE.SphereGeometry(BALL_CONFIG.radius * 1.48, 16, 12);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+    });
+    this.halo = new THREE.Mesh(haloGeo, haloMat);
+    this.group.add(this.halo);
+
+    // Grounded contact shadow disc that scales with height (critical 3D depth cue)
+    const shadowGeo = new THREE.CircleGeometry(BALL_CONFIG.radius * 1.32, 20);
     shadowGeo.rotateX(-Math.PI / 2);
     const shadowMat = new THREE.MeshBasicMaterial({
       color: 0x04070d,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.5,
       depthWrite: false,
     });
     this.groundShadow = new THREE.Mesh(shadowGeo, shadowMat);
     this.groundShadow.position.y = 0.025;
     scene.add(this.groundShadow);
 
-    // Dynamic 3D trajectory ribbon / bead trail for rising & curved shots
-    this.trailCount = 14;
+    // Continuous glowing trajectory ribbon line + tapered beads
+    this.trailCount = 18;
     this.trailPoints = [];
+    this.freezeTrailTimer = 0;
+
+    const linePts = Array.from({ length: this.trailCount }, () => new THREE.Vector3());
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(linePts);
+    const lineMat = new THREE.LineBasicMaterial({
+      color: 0xfbbf24,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+    });
+    this.trailLine = new THREE.Line(lineGeo, lineMat);
+    this.trailLine.visible = false;
+    scene.add(this.trailLine);
+
     this.trailGroup = new THREE.Group();
-    const beadGeo = new THREE.SphereGeometry(BALL_CONFIG.radius * 0.45, 8, 8);
+    const beadGeo = new THREE.SphereGeometry(BALL_CONFIG.radius * 0.56, 8, 8);
     this.trailBeads = [];
     for (let i = 0; i < this.trailCount; i += 1) {
       const mat = new THREE.MeshBasicMaterial({
-        color: i < 5 ? 0xfef08a : 0xf97316,
+        color: i < 6 ? 0xfef08a : i < 12 ? 0xfbbf24 : 0xf97316,
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -97,6 +123,10 @@ export class BallModel {
     this.spinAxis = new THREE.Vector3(0, 0, 1);
   }
 
+  freezeTrail(durationSec = 1.8) {
+    this.freezeTrailTimer = durationSec;
+  }
+
   update(delta, ballState) {
     this.group.position.set(ballState.pos.x, ballState.pos.y + BALL_CONFIG.radius, ballState.pos.z);
 
@@ -109,19 +139,36 @@ export class BallModel {
       this.mesh.rotateY(ballState.spinY * delta * 3.5);
     }
 
-    // Contact shadow tracks XZ and fades softly with altitude
     const heightFactor = Math.max(0.32, 1 - ballState.pos.y * 0.14);
     this.groundShadow.position.set(ballState.pos.x, 0.026, ballState.pos.z);
     this.groundShadow.scale.setScalar(1 + ballState.pos.y * 0.12);
-    this.groundShadow.material.opacity = 0.46 * heightFactor;
+    this.groundShadow.material.opacity = 0.48 * heightFactor;
 
-    // Speed trail on strong passes / rising shots
     const totalSpeed = Math.hypot(ballState.vel.x, ballState.vel.y, ballState.vel.z);
-    if (totalSpeed > 15.0) {
-      this.trailPoints.unshift(this.group.position.clone());
-      if (this.trailPoints.length > this.trailCount) this.trailPoints.pop();
-    } else if (this.trailPoints.length > 0) {
-      this.trailPoints.pop();
+    if (this.freezeTrailTimer > 0) {
+      this.freezeTrailTimer -= delta;
+      this.halo.material.opacity = 0.28;
+    } else {
+      this.halo.material.opacity = totalSpeed > 14 ? 0.22 : 0.0;
+      if (totalSpeed > 12.5 && !ballState.owner) {
+        this.trailPoints.unshift(this.group.position.clone());
+        if (this.trailPoints.length > this.trailCount) this.trailPoints.pop();
+      } else if (this.trailPoints.length > 0) {
+        this.trailPoints.pop();
+      }
+    }
+
+    if (this.trailPoints.length >= 2) {
+      this.trailLine.visible = true;
+      this.trailLine.material.opacity = 0.85;
+      const pos = this.trailLine.geometry.attributes.position;
+      for (let i = 0; i < this.trailCount; i += 1) {
+        const pt = this.trailPoints[Math.min(i, this.trailPoints.length - 1)];
+        pos.setXYZ(i, pt.x, pt.y, pt.z);
+      }
+      pos.needsUpdate = true;
+    } else {
+      this.trailLine.visible = false;
     }
 
     for (let i = 0; i < this.trailCount; i += 1) {
@@ -131,8 +178,8 @@ export class BallModel {
         const ratio = 1 - i / this.trailCount;
         bead.visible = true;
         bead.position.copy(pt);
-        bead.scale.setScalar(ratio * 0.85);
-        bead.material.opacity = ratio * 0.52;
+        bead.scale.setScalar(0.25 + ratio * 0.85);
+        bead.material.opacity = ratio * 0.65;
       } else {
         bead.visible = false;
       }

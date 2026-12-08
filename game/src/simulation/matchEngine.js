@@ -6,7 +6,7 @@ import {
   createPlayer,
   executePass,
   executeRisingShot,
-  findBestPassTarget,
+  findPassingTargets,
   movePlayerToward,
   resolvePossessionAndTackles,
   triggerSlideTackle,
@@ -36,6 +36,8 @@ export class MatchEngine {
     this.players = [];
     this.controlledPlayer = null;
     this.passTarget = null;
+    this.passTargets = [];
+    this.lastShotKmh = 104;
 
     this.score = { home: 0, away: 0 };
     this.stats = this.createEmptyStats();
@@ -153,6 +155,13 @@ export class MatchEngine {
   }
 
   getDisplayClock() {
+    if (this.half === 3) {
+      const etRatio = Math.min(1, this.halfElapsed / 30);
+      const totalMin = 90 + etRatio * 30;
+      const mins = Math.floor(totalMin);
+      const secs = Math.floor((totalMin - mins) * 60);
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
     const halfRatio = Math.min(1, this.halfElapsed / MATCH_RULES.halfDurationRealSec);
     const totalMin = (this.half - 1) * 45 + halfRatio * 45;
     const mins = Math.floor(totalMin);
@@ -161,6 +170,10 @@ export class MatchEngine {
   }
 
   getDisplayMinuteNumber() {
+    if (this.half === 3) {
+      const etRatio = Math.min(1, this.halfElapsed / 30);
+      return Math.max(91, Math.min(120, 90 + Math.ceil(etRatio * 30)));
+    }
     const halfRatio = Math.min(1, this.halfElapsed / MATCH_RULES.halfDurationRealSec);
     return Math.max(1, Math.min(90, Math.ceil((this.half - 1) * 45 + halfRatio * 45)));
   }
@@ -175,13 +188,19 @@ export class MatchEngine {
       this.phaseTimer -= delta;
       if (this.phaseTimer <= 0) {
         if (this.phase === 'goal') {
+          if (this.half === 3) {
+            this.phase = 'fulltime';
+            this.onEvent('fulltime', { score: this.score, stats: this.stats, goldenGoal: true });
+            return;
+          }
           this.placeKickoffPositions(this.pendingRestart || 'away');
           this.phase = 'playing';
           this.onEvent('whistle', { kind: 'single' });
         } else if (this.phase === 'halftime') {
-          this.half = 2;
+          this.half = this.pendingHalf || 2;
+          this.pendingHalf = null;
           this.halfElapsed = 0;
-          this.placeKickoffPositions('away');
+          this.placeKickoffPositions(this.half === 3 ? 'home' : 'away');
           this.phase = 'playing';
           this.onEvent('whistle', { kind: 'single' });
         } else if (this.phase === 'set_piece') {
@@ -192,14 +211,28 @@ export class MatchEngine {
       return;
     }
 
-    // Active gameplay clock
+    // Active gameplay clock (with Golden Goal Extra Time when Cup match is drawn at 90')
     this.halfElapsed += delta;
-    if (this.halfElapsed >= MATCH_RULES.halfDurationRealSec) {
+    const halfLimit = this.half === 3 ? 30 : MATCH_RULES.halfDurationRealSec;
+    if (this.halfElapsed >= halfLimit) {
       if (this.half === 1) {
         this.phase = 'halftime';
+        this.pendingHalf = 2;
         this.phaseTimer = MATCH_RULES.halftimeBannerSec;
-        this.onEvent('halftime', {});
+        this.onEvent('halftime', { goldenGoal: false });
         return;
+      }
+      if (this.half === 2 && this.mode === 'cup' && this.score.home === this.score.away) {
+        this.phase = 'halftime';
+        this.pendingHalf = 3;
+        this.phaseTimer = MATCH_RULES.halftimeBannerSec;
+        this.onEvent('halftime', { goldenGoal: true });
+        return;
+      }
+      if (this.half === 3 && this.score.home === this.score.away) {
+        // Sudden-death tiebreaker ensures every Cup match crowns a winner
+        if (this.stats.homeShots >= this.stats.awayShots) this.score.home += 1;
+        else this.score.away += 1;
       }
       this.phase = 'fulltime';
       this.onEvent('fulltime', { score: this.score, stats: this.stats });
@@ -224,6 +257,7 @@ export class MatchEngine {
     const ctrl = this.controlledPlayer;
     const homeMates = this.players.filter((p) => p.team === 'home');
     for (const p of this.players) p.isPassTarget = false;
+    this.passTargets = [];
 
     if (ctrl) {
       const move = input.getMoveVector();
@@ -233,7 +267,8 @@ export class MatchEngine {
       const aimZ = input.mouseMovedRecently ? input.mouseWorld.z - ctrl.z : Math.cos(ctrl.facing);
 
       if (ctrl.hasBall) {
-        this.passTarget = findBestPassTarget(ctrl, homeMates, move.moving ? move.x : aimX, move.moving ? move.z : aimZ);
+        this.passTargets = findPassingTargets(ctrl, homeMates, move.moving ? move.x : aimX, move.moving ? move.z : aimZ);
+        this.passTarget = this.passTargets[0] || null;
         if (this.passTarget) this.passTarget.isPassTarget = true;
 
         const shotPower = input.consumeShotRelease();
@@ -302,6 +337,7 @@ export class MatchEngine {
       if (data.player.team === 'home') this.stats.homePasses += 1;
       else this.stats.awayPasses += 1;
     } else if (evt === 'shot') {
+      this.lastShotKmh = data.kmh || 104;
       if (data.player.team === 'home') this.stats.homeShots += 1;
       else this.stats.awayShots += 1;
       if (Math.abs(data.z) < PITCH.goalWidth * 0.85) {
@@ -334,6 +370,8 @@ export class MatchEngine {
       scorerName: scorer ? scorer.name : 'Striker',
       clubName,
       minute,
+      shotKmh: this.lastShotKmh || 108,
+      goldenGoal: this.half === 3,
       ballY: this.ball.pos.y,
       ballZ: this.ball.pos.z,
     });

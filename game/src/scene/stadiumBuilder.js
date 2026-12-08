@@ -331,9 +331,21 @@ export function buildStadium(scene) {
     }
   });
 
-  // Four Sculpted Floodlight Towers with Emissive Light Banks
+  // Four Sculpted Floodlight Towers with Emissive Light Banks & Soft Volumetric Beams
   const mastMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.6 });
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff8e7 });
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0xfff3d1,
+    transparent: true,
+    opacity: 0.048,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const beamGeo = new THREE.CylinderGeometry(1.8, 12.5, 34, 14, 1, true);
+  beamGeo.translate(0, -17, 0);
+  beamGeo.rotateX(Math.PI / 2);
+
   [
     [-33, -24],
     [33, -24],
@@ -348,8 +360,62 @@ export function buildStadium(scene) {
     const lampFace = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.8), lampMat);
     lampFace.position.set(0, 0, 0.47);
     head.add(lampFace);
+
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    head.add(beam);
     stadiumGroup.add(mast, head);
   });
+
+  // Cantilevered Curved Stadium Canopy Roof over North Grandstand (leaves twilight sky visible)
+  const canopyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.45, side: THREE.DoubleSide });
+  const trimGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const roofDeck = new THREE.Mesh(new THREE.BoxGeometry(PITCH.length + 14, 0.35, 9.5), canopyMat);
+  roofDeck.position.set(0, 9.6, -PITCH.halfWidth - 11.4);
+  roofDeck.rotation.x = 0.14;
+  const roofFascia = new THREE.Mesh(new THREE.BoxGeometry(PITCH.length + 14, 0.18, 0.25), trimGlowMat);
+  roofFascia.position.set(0, 8.92, -PITCH.halfWidth - 6.7);
+  stadiumGroup.add(roofDeck, roofFascia);
+
+  for (let rx = -24; rx <= 24; rx += 12) {
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.45, 9.6, 0.55), mastMat);
+    strut.position.set(rx, 4.8, -PITCH.halfWidth - 15.8);
+    stadiumGroup.add(strut);
+  }
+
+  // Diegetic 3D Jumbotron Scoreboard centered atop the North Canopy
+  const jCanvas = document.createElement('canvas');
+  jCanvas.width = 512;
+  jCanvas.height = 128;
+  const jCtx = jCanvas.getContext('2d');
+  const jTex = new THREE.CanvasTexture(jCanvas);
+  jTex.colorSpace = THREE.SRGBColorSpace;
+  const jumboFrame = new THREE.Mesh(new THREE.BoxGeometry(13.6, 3.3, 0.65), tierDarkMat);
+  jumboFrame.position.set(0, 9.5, -PITCH.halfWidth - 6.6);
+  const jumboScreen = new THREE.Mesh(new THREE.PlaneGeometry(12.8, 2.75), new THREE.MeshBasicMaterial({ map: jTex }));
+  jumboScreen.position.set(0, 0, 0.34);
+  jumboFrame.add(jumboScreen);
+  stadiumGroup.add(jumboFrame);
+
+  let lastJumboKey = '';
+  const drawJumbo = (homeCode, homeScore, awayCode, awayScore, clockText, isGoal) => {
+    const key = `${homeCode}:${homeScore}:${awayCode}:${awayScore}:${clockText}:${isGoal ? 1 : 0}`;
+    if (key === lastJumboKey) return;
+    lastJumboKey = key;
+    jCtx.fillStyle = isGoal ? '#7f1d1d' : '#090d16';
+    jCtx.fillRect(0, 0, 512, 128);
+    jCtx.strokeStyle = isGoal ? '#fbbf24' : '#38bdf8';
+    jCtx.lineWidth = 6;
+    jCtx.strokeRect(4, 4, 504, 120);
+    jCtx.fillStyle = '#fbbf24';
+    jCtx.font = '800 22px sans-serif';
+    jCtx.textAlign = 'center';
+    jCtx.fillText(isGoal ? 'SOLARIS CUP · GOAL!' : `SOLARIS CUP 3D · ${clockText}`, 256, 32);
+    jCtx.fillStyle = '#ffffff';
+    jCtx.font = '900 54px sans-serif';
+    jCtx.fillText(`${homeCode}  ${homeScore} - ${awayScore}  ${awayCode}`, 256, 94);
+    jTex.needsUpdate = true;
+  };
+  drawJumbo('SOL', 0, 'COB', 0, '00:00', false);
 
   // Team Dugouts placed cleanly outside north LED perimeter
   [-11, 11].forEach((dx) => {
@@ -363,12 +429,15 @@ export function buildStadium(scene) {
   let goalLedTimer = 0;
 
   return {
+    updateScoreboard(homeCode, homeScore, awayCode, awayScore, clockText, isGoal) {
+      drawJumbo(homeCode, homeScore, awayCode, awayScore, clockText, isGoal);
+    },
     triggerGoalVisual(side, ballY, ballZ) {
       goalLedTimer = 2.6;
       ledMat.map = goalLedTex;
       ledMat.needsUpdate = true;
       const g = side < 0 ? leftGoal : rightGoal;
-      g.rippleStrength = 1.0;
+      g.rippleStrength = 1.15;
       g.rippleY = ballY;
       g.rippleZ = ballZ;
     },
@@ -392,7 +461,7 @@ export function buildStadium(scene) {
       // Vertex-deformable net ripple decay
       [leftGoal, rightGoal].forEach((g, idx) => {
         if (g.rippleStrength > 0.005) {
-          g.rippleStrength = Math.max(0, g.rippleStrength - delta * 1.15);
+          g.rippleStrength = Math.max(0, g.rippleStrength - delta * 1.05);
           const pos = g.backNet.geometry.attributes.position;
           const base = g.backNet.userData.basePositions;
           const sign = idx === 0 ? -1 : 1;
@@ -401,7 +470,7 @@ export function buildStadium(scene) {
             const by = base[i * 3 + 1];
             const bz = base[i * 3 + 2];
             const dist = Math.hypot(bz - g.rippleZ, by - (g.rippleY - PITCH.goalHeight / 2));
-            const wave = Math.exp(-dist * 0.38) * Math.sin(elapsed * 26 - dist * 1.4) * g.rippleStrength * 0.65;
+            const wave = Math.exp(-dist * 0.34) * Math.sin(elapsed * 26 - dist * 1.4) * g.rippleStrength * 1.15;
             pos.setXYZ(i, bx + sign * Math.abs(wave), by, bz);
           }
           pos.needsUpdate = true;

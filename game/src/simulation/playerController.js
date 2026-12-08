@@ -88,13 +88,12 @@ export function clampPlayerToPitch(player) {
   player.z = Math.max(-PITCH.halfWidth - 1.2, Math.min(PITCH.halfWidth + 1.2, player.z));
 }
 
-export function findBestPassTarget(passer, teammates, aimX, aimZ) {
-  let best = null;
-  let bestScore = -Infinity;
+export function findPassingTargets(passer, teammates, aimX, aimZ) {
   const aimLen = Math.hypot(aimX, aimZ);
   const nx = aimLen > 0.05 ? aimX / aimLen : Math.sin(passer.facing);
   const nz = aimLen > 0.05 ? aimZ / aimLen : Math.cos(passer.facing);
 
+  const scored = [];
   for (const mate of teammates) {
     if (mate === passer) continue;
     const dx = mate.x - passer.x;
@@ -103,12 +102,14 @@ export function findBestPassTarget(passer, teammates, aimX, aimZ) {
     if (dist < 1.5 || dist > 38) continue;
     const dot = (dx / dist) * nx + (dz / dist) * nz;
     const score = dot * 2.2 - dist * 0.03 + (mate.role !== 'GK' ? 0.25 : -0.4);
-    if (score > bestScore) {
-      bestScore = score;
-      best = mate;
-    }
+    scored.push({ mate, score });
   }
-  return best;
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, 2).map((s) => s.mate);
+}
+
+export function findBestPassTarget(passer, teammates, aimX, aimZ) {
+  return findPassingTargets(passer, teammates, aimX, aimZ)[0] || null;
 }
 
 export function executePass(passer, ball, target, lobbed, emit) {
@@ -176,7 +177,8 @@ export function executeRisingShot(shooter, ball, aimX, aimZ, powerRatio, emit) {
 
   shooter.facing = Math.atan2(nx, nz);
   shooter.kickAnimTimer = 0.24;
-  emit('shot', { player: shooter, power: p, x: ball.pos.x, y: 0.4, z: ball.pos.z });
+  const kmh = Math.round(Math.hypot(speed, loft) * 3.45);
+  emit('shot', { player: shooter, power: p, kmh, x: ball.pos.x, y: 0.4, z: ball.pos.z });
 }
 
 export function triggerSlideTackle(player, dirX, dirZ, emit) {

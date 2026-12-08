@@ -278,14 +278,20 @@ export function animatePlayerModel(model, player, delta) {
     }
   }
 
-  // Diegetic selection & stamina rings
+  // Diegetic selection & stamina rings (visible for controlled player AND active pressers)
+  const stam = player.stamina / 100;
+  const stamColor = stam > 0.5 ? 0x10b981 : stam > 0.24 ? 0xf59e0b : 0xf43f5e;
   if (player.isControlled) {
-    model.selectRing.material.opacity = 0.92;
+    model.selectRing.material.opacity = 0.95;
     model.selectRing.material.color.setHex(player.hasBall ? 0xfbbf24 : 0x38bdf8);
-    model.staminaArc.material.opacity = 0.82;
-    const stam = player.stamina / 100;
-    model.staminaArc.material.color.setHex(stam > 0.5 ? 0x10b981 : stam > 0.24 ? 0xf59e0b : 0xf43f5e);
-    model.staminaArc.scale.setScalar(0.86 + stam * 0.14);
+    model.staminaArc.material.opacity = 0.88;
+    model.staminaArc.material.color.setHex(stamColor);
+    model.staminaArc.scale.setScalar(0.84 + stam * 0.16);
+  } else if (player.isPressing) {
+    model.selectRing.material.opacity = 0.0;
+    model.staminaArc.material.opacity = 0.72;
+    model.staminaArc.material.color.setHex(stamColor);
+    model.staminaArc.scale.setScalar(0.84 + stam * 0.16);
   } else {
     model.selectRing.material.opacity = 0;
     model.staminaArc.material.opacity = 0;
