@@ -1,0 +1,549 @@
+:root {
+  --bg-obsidian: rgba(10, 14, 22, 0.84);
+  --bg-obsidian-strong: rgba(8, 12, 20, 0.94);
+  --border-hairline: rgba(255, 255, 255, 0.14);
+  --text-primary: #f8fafc;
+  --text-muted: #94a3b8;
+  --accent-gold: #fbbf24;
+  --accent-emerald: #10b981;
+  --accent-rose: #f43f5e;
+  --home-color: #e63946;
+  --away-color: #1d4ed8;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #090d16;
+  color: var(--text-primary);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#game-canvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  cursor: crosshair;
+}
+
+.hud-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.interactive {
+  pointer-events: auto;
+}
+
+/* Broadcast Scorebug (Top-Left) */
+.scorebug {
+  position: fixed;
+  top: 16px;
+  left: 18px;
+  display: flex;
+  align-items: stretch;
+  background: var(--bg-obsidian);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.score-team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-size: 14px;
+}
+
+.team-swatch {
+  width: 6px;
+  height: 22px;
+  border-radius: 3px;
+}
+
+.team-swatch.home {
+  background: var(--home-color);
+}
+
+.team-swatch.away {
+  background: var(--away-color);
+}
+
+.score-num {
+  font-size: 20px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  min-width: 18px;
+  text-align: center;
+}
+
+.score-divider {
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-weight: 700;
+  padding: 0 2px;
+}
+
+.score-clock-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 13px;
+  background: rgba(255, 255, 255, 0.06);
+  border-left: 1px solid var(--border-hairline);
+}
+
+.half-pill {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.clock-readout {
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  min-width: 50px;
+  text-align: right;
+}
+
+/* Top-Right Controls & Match Badge */
+.top-right-bar {
+  position: fixed;
+  top: 16px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cup-badge {
+  background: var(--bg-obsidian);
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent-gold);
+}
+
+.hud-icon-btn {
+  background: var(--bg-obsidian);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+  border-radius: 8px;
+  padding: 8px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.hud-icon-btn:hover {
+  background: rgba(30, 41, 59, 0.94);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.hud-icon-btn:active {
+  transform: scale(0.96);
+}
+
+/* Tactical Minimap (Bottom-Left) */
+.minimap-wrap {
+  position: fixed;
+  left: 18px;
+  bottom: 16px;
+  background: var(--bg-obsidian);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+#minimap-canvas {
+  display: block;
+  width: 176px;
+  height: 112px;
+  border-radius: 6px;
+}
+
+/* Active Player & Stamina Bar (Bottom-Center) */
+.player-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 310px;
+}
+
+.player-card {
+  width: 100%;
+  background: var(--bg-obsidian);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.player-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.player-name {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.tactic-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-gold);
+  background: rgba(251, 191, 36, 0.12);
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.meters-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.meter-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.meter-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+.meter-track {
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  width: 100%;
+  transition: width 0.06s linear;
+}
+
+.meter-fill.stamina {
+  background: var(--accent-emerald);
+}
+
+.meter-fill.shot {
+  width: 0%;
+  background: linear-gradient(90deg, #fbbf24, #f43f5e);
+}
+
+.controls-strip {
+  background: rgba(10, 14, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-size: 11px;
+  color: #cbd5e1;
+  display: flex;
+  gap: 11px;
+  white-space: nowrap;
+}
+
+.controls-strip kbd {
+  font-family: inherit;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+
+/* Goal & Event Banner */
+.goal-banner {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-obsidian-strong);
+  border: 2px solid var(--accent-gold);
+  border-radius: 12px;
+  padding: 12px 28px;
+  text-align: center;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+}
+
+.goal-banner-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--accent-gold);
+}
+
+.goal-banner-title {
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+}
+
+.goal-banner-sub {
+  font-size: 13px;
+  color: #e2e8f0;
+  margin-top: 3px;
+}
+
+/* Modal Overlays (Kickoff / Pause / Full-Time) */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 10, 18, 0.68);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 20;
+}
+
+.modal-panel {
+  width: min(640px, 94vw);
+  background: var(--bg-obsidian-strong);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  padding: 24px 28px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid var(--border-hairline);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.modal-title {
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
+.modal-subtitle {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-gold);
+}
+
+.club-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.club-option {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  color: var(--text-primary);
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.club-option.selected {
+  border-color: var(--accent-gold);
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.club-chip {
+  width: 18px;
+  height: 28px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.club-meta-name {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.club-meta-style {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.option-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.seg-group {
+  display: flex;
+  gap: 6px;
+}
+
+.seg-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+  border-radius: 7px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.seg-btn.active {
+  background: var(--accent-gold);
+  color: #090d16;
+  border-color: var(--accent-gold);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.btn-primary {
+  background: var(--accent-gold);
+  color: #090d16;
+  border: none;
+  border-radius: 9px;
+  padding: 10px 22px;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Full-Time Match Report */
+.ft-score-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.ft-club {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.ft-score {
+  font-size: 32px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-gold);
+}
+
+.ft-stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ft-stats-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ft-stats-table td:first-child {
+  font-weight: 800;
+  text-align: left;
+  width: 24%;
+}
+
+.ft-stats-table td:nth-child(2) {
+  color: var(--text-muted);
+  text-align: center;
+  width: 52%;
+}
+
+.ft-stats-table td:last-child {
+  font-weight: 800;
+  text-align: right;
+  width: 24%;
+}
+
+.ft-scorers {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}

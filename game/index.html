@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SOLARIS CUP 3D — Twilight Stadium 6v6 Soccer</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three.module.min.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="game-canvas" aria-label="Solaris Cup 3D Pitch"></canvas>
+
+    <div class="hud-root">
+      <!-- Top-Left Broadcast Scoreboard -->
+      <div class="scorebug" id="scorebug">
+        <div class="score-team">
+          <span class="team-swatch home" id="home-swatch"></span>
+          <span id="home-code">SOL</span>
+          <span class="score-num" id="home-score">0</span>
+        </div>
+        <div class="score-divider">-</div>
+        <div class="score-team">
+          <span class="score-num" id="away-score">0</span>
+          <span id="away-code">COB</span>
+          <span class="team-swatch away" id="away-swatch"></span>
+        </div>
+        <div class="score-clock-box">
+          <span class="half-pill" id="half-label">1ST</span>
+          <span class="clock-readout" id="clock-readout">00:00</span>
+        </div>
+      </div>
+
+      <!-- Top-Right Match Context & Utility Buttons -->
+      <div class="top-right-bar">
+        <div class="cup-badge" id="cup-badge">SOLARIS CUP · MATCH</div>
+        <button class="hud-icon-btn interactive" id="btn-camera" type="button">CAM: BROADCAST [T]</button>
+        <button class="hud-icon-btn interactive" id="btn-mute" type="button">AUDIO ON [M]</button>
+        <button class="hud-icon-btn interactive" id="btn-pause" type="button">PAUSE [P]</button>
+      </div>
+
+      <!-- Bottom-Left Tactical Minimap -->
+      <div class="minimap-wrap" id="minimap-wrap">
+        <canvas id="minimap-canvas" width="176" height="112"></canvas>
+      </div>
+
+      <!-- Bottom-Center Active Player & Controls -->
+      <div class="player-bar" id="player-bar">
+        <div class="player-card">
+          <div class="player-card-row">
+            <span class="player-name" id="active-player-name">#9 SATO · ST</span>
+            <span class="tactic-tag" id="tactic-tag">BALANCED [1/2/3]</span>
+          </div>
+          <div class="meters-row">
+            <div class="meter-box">
+              <div class="meter-label"><span>STAMINA</span><span id="stamina-pct">100%</span></div>
+              <div class="meter-track"><div class="meter-fill stamina" id="stamina-fill"></div></div>
+            </div>
+            <div class="meter-box">
+              <div class="meter-label"><span>SHOT POWER</span><span id="shot-pct">0%</span></div>
+              <div class="meter-track"><div class="meter-fill shot" id="shot-fill"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="controls-strip">
+          <span><kbd>WASD</kbd> Move</span>
+          <span><kbd>Shift</kbd> Sprint</span>
+          <span><kbd>J / RMB</kbd> Pass</span>
+          <span><kbd>K / E</kbd> Lob</span>
+          <span><kbd>Space / LMB</kbd> Charge Shot</span>
+          <span><kbd>Q</kbd> Switch</span>
+          <span><kbd>F</kbd> Press</span>
+          <span><kbd>V</kbd> Tackle</span>
+        </div>
+      </div>
+
+      <!-- Goal / Half-Time Lower Banner -->
+      <div class="goal-banner" id="goal-banner" hidden>
+        <div class="goal-banner-kicker" id="goal-banner-kicker">SOLARIS CUP BROADCAST</div>
+        <div class="goal-banner-title" id="goal-banner-title">GOAL!</div>
+        <div class="goal-banner-sub" id="goal-banner-sub">Sato strikes into the top corner · 34'</div>
+      </div>
+    </div>
+
+    <!-- Kickoff Setup Modal -->
+    <div class="modal-backdrop interactive" id="kickoff-modal">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">SOLARIS CUP 3D</div>
+            <div class="modal-subtitle">TWILIGHT TERRACE STADIUM · 6v6 TACTICAL SOCCER</div>
+          </div>
+          <div class="modal-subtitle">KEYBOARD + MOUSE</div>
+        </div>
+
+        <div class="club-grid" id="club-grid"></div>
+
+        <div class="option-row">
+          <span class="option-label">COMPETITION MODE</span>
+          <div class="seg-group" id="mode-group">
+            <button class="seg-btn active" data-mode="quick" type="button">Quick Match</button>
+            <button class="seg-btn" data-mode="cup" type="button">3-Round Solaris Cup</button>
+          </div>
+        </div>
+
+        <div class="option-row">
+          <span class="option-label">AI DIFFICULTY</span>
+          <div class="seg-group" id="diff-group">
+            <button class="seg-btn" data-diff="club" type="button">Club</button>
+            <button class="seg-btn active" data-diff="pro" type="button">Pro</button>
+            <button class="seg-btn" data-diff="legend" type="button">Legend</button>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn-primary" id="btn-kickoff" type="button">KICK OFF MATCH</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div class="modal-backdrop interactive" id="pause-modal" hidden>
+      <div class="modal-panel">
+        <div class="modal-header">
+          <div class="modal-title">MATCH PAUSED</div>
+          <div class="modal-subtitle" id="pause-clock">45:00</div>
+        </div>
+        <p style="font-size: 13px; color: #cbd5e1; line-height: 1.55;">
+          Shape passing triangles, hold <strong>Space / Left Mouse</strong> to bend rising shots past the diving keeper,
+          and manage sprint stamina so your squad can press late.
+        </p>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="btn-restart-match" type="button">Restart Match</button>
+          <button class="btn-primary" id="btn-resume-match" type="button">Resume</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full-Time Match Report Modal -->
+    <div class="modal-backdrop interactive" id="fulltime-modal" hidden>
+      <div class="modal-panel">
+        <div class="modal-header">
+          <div class="modal-title" id="ft-headline">FULL TIME</div>
+          <div class="modal-subtitle" id="ft-sub">90:00 · MATCH COMPLETE</div>
+        </div>
+
+        <div class="ft-score-hero">
+          <span class="ft-club" id="ft-home-name">Solstice Athletic</span>
+          <span class="ft-score" id="ft-score-line">2 - 1</span>
+          <span class="ft-club" id="ft-away-name">Cobalt Mariners</span>
+        </div>
+
+        <table class="ft-stats-table" id="ft-stats-table">
+          <tbody></tbody>
+        </table>
+
+        <div class="ft-scorers" id="ft-scorers"></div>
+
+        <div class="modal-actions">
+          <button class="btn-secondary" id="btn-change-club" type="button">Club Select</button>
+          <button class="btn-primary" id="btn-play-again" type="button">Play Rematch</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
